@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Pick Up Walzenspiel</title>
+<meta name="claude:search" content="Ein Walzenspiel im Neon-Look, das wie Würfelpoker funktioniert. Man dreht fünf Walzen, hält passende Symbole, dreht bis zu zweimal nach und belegt Kombinationsfelder gegen die Uhr. Fünf Runden mit Punkteziel und Bestenliste, violett und schwarz mit Chromrahmen. Auch: Slot-Poker, Kniffel mit Walzen, Handyspiel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12042e">
+<meta name="description" content="Bilde mit den Walzen verschiedene Kombinationen.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pick Up">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game" inert>
+  <header id="top"><div id="brand"></div><div id="emblems" aria-hidden="true"></div></header>
+  <div class="chrome"><div id="console">
+    <section id="left">
+      <div id="status">
+        <button id="exit" type="button">Exit</button>
+        <div class="slot" id="round">Runde 1/5</div>
+        <div class="slot" id="total"><small>Gesamt</small><b>0</b></div>
+      </div>
+      <div id="clock"><div id="segs"><i></i></div><span id="secs">90</span></div>
+      <div id="goal"><i></i><span id="goalText">0 / 220.000</span></div>
+      <div id="reels"></div>
+      <p id="msg" role="status"></p>
+      <div id="draws"><button type="button" class="draw">Draw</button><button type="button" class="draw">Draw</button></div>
+    </section>
+    <section id="fields" aria-label="Kombinationen"></section>
+  </div></div>
+</main>
+<div id="screen"><div class="chrome"><div id="panel"></div></div></div>
+<script src="logic.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
