@@ -231,7 +231,28 @@ function panel(html, acts) {
   $('#panel .go')?.focus({ preventScroll: true });
 }
 const day = d => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
-const list = (n, me) => best.length ? `<ol class="rows top">${best.slice(0, n).map((b, i) => `<li${me && b.d === me.d && b.s === me.s ? ' class="me"' : ''}><span>${i + 1}.</span><span class="who">${esc(cleanName(b.n)) || 'Ohne Namen'}</span><small>${day(b.d)}</small><b>${num(+b.s || 0)}</b></li>`).join('')}</ol>` : '<p>Noch kein Ergebnis. Dein erstes Spiel eröffnet die Bestenliste.</p>';
+const table = (items, me) => `<ol class="rows top">${items.map((b, i) => `<li${me && b.d === me.d && b.s === me.s ? ' class="me"' : ''}><span>${i + 1}.</span><span class="who">${esc(cleanName(b.n)) || 'Ohne Namen'}</span><small>${day(b.d)}</small><b>${num(+b.s || 0)}</b></li>`).join('')}</ol>`;
+const list = (n, me) => best.length ? table(best.slice(0, n), me) : '<p>Noch kein Ergebnis. Dein erstes Spiel eröffnet die Bestenliste.</p>';
+// Zwei Ansichten: gemeinsame Online-Liste und die Liste auf diesem Handy.
+let view = Online.on ? store.get('view', 'online') : 'local';
+const boards = () => (Online.on ? '<div class="pair tabs"><button class="alt" id="tabOnline" type="button">Online</button><button class="alt" id="tabLocal" type="button">Dieses Handy</button></div>' : '') + '<div id="board" aria-live="polite"></div>';
+async function board(n, me, mine) {
+  const box = $('#board');
+  for (const [id, v] of [['#tabOnline', 'online'], ['#tabLocal', 'local']]) {
+    const b = $(id); if (!b) continue;
+    b.setAttribute('aria-pressed', view === v);
+    b.onclick = () => { view = v; store.set('view', v); board(n, me, mine); };
+  }
+  if (view === 'local') { box.innerHTML = list(n, me); return; }
+  box.innerHTML = '<p>Bestenliste wird geladen …</p>';
+  let html;
+  try {
+    await Online.flush();
+    const top = await Online.top(10), own = mine && top.find(b => b.n === mine.n && b.s === mine.s);
+    html = top.length ? table(top, own) : '<p>Noch kein Eintrag. Hol dir den ersten Platz!</p>';
+  } catch { html = '<p>Die Online-Liste ist gerade nicht erreichbar.</p>'; }
+  if (box.isConnected && view === 'online') box.innerHTML = html;
+}
 let installer = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (atMenu) menu(); });
 addEventListener('appinstalled', () => { installer = null; if (atMenu) menu(); });
@@ -245,13 +266,14 @@ function menu() {
     ${g ? `<button class="go" id="resume" type="button">Weiterspielen, Runde ${+g.round}</button><button class="alt" id="start" type="button">Neues Spiel</button>` : '<button class="go" id="start" type="button">Spiel starten</button>'}
     <div class="pair"><button class="alt" id="help" type="button">So geht’s</button><button class="alt" id="snd" type="button">${sound ? 'Ton ist an' : 'Ton ist aus'}</button></div>
     ${installer ? '<button class="alt" id="inst" type="button">Als App installieren</button>' : ''}
-    <h2>Bestenliste</h2>${list(5)}`, {
+    <h2>Bestenliste</h2>${boards()}`, {
     start() { atMenu = false; S = fresh(); begin(true); },
     resume() { atMenu = false; S = g; S.phase === 'between' ? (render(), clock(), showResult()) : begin(false); },
     help: () => help(menu),
     snd() { toggleSound(); menu(); },
     async inst() { const p = installer; installer = null; try { await p.prompt(); } catch {} menu(); },
   });
+  board(5);
 }
 function toggleSound() { sound = !sound; store.set('sound', sound); wake(); sfx.hold(true); }
 function help(back) {
@@ -297,17 +319,29 @@ function showResult() {
   if (over) {
     const rank = best.indexOf(S.entry) + 1;
     panel(`${Art.logo()}<h1>${rank === 1 ? 'Neuer Rekord!' : rank ? `Platz ${rank} in deiner Bestenliste` : 'Spiel beendet'}</h1><p>${why}</p>${rows}
-      ${rank ? `<label class="name" for="name">Dein Name für die Bestenliste<input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name eingeben" value="${esc(S.entry.n)}"></label>` : ''}
-      <h2>Bestenliste</h2>${list(10, S.entry)}
-      <button class="go" id="start" type="button">Noch ein Spiel</button><button class="alt" id="quit" type="button">Zum Menü</button>`,
+      ${rank || Online.on ? `<label class="name" for="name">Dein Name für die Bestenliste<input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name eingeben" value="${esc(S.entry.n)}"></label>${Online.on && S.total ? '<button class="go" id="send" type="button">Online eintragen</button><p id="sent" role="status">Name und Punkte sehen dann alle Mitspieler.</p>' : ''}` : ''}
+      <h2>Bestenliste</h2>${boards()}
+      <button class="${Online.on ? 'alt' : 'go'}" id="start" type="button">Noch ein Spiel</button><button class="alt" id="quit" type="button">Zum Menü</button>`,
       { start() { S = fresh(); begin(true); }, quit: menu });
     // Der Name wird schon beim Tippen gespeichert, ein Bestätigen ist nicht nötig.
-    const field = $('#name'), entry = S.entry;
+    const field = $('#name'), entry = S.entry, send = $('#send');
+    board(10, entry);
     if (field) {
       field.oninput = () => {
         entry.n = cleanName(field.value);
         store.set('best', best); store.set('name', entry.n);
-        $('.me .who').textContent = entry.n || 'Ohne Namen';
+        if (view === 'local') $('#board').innerHTML = list(10, entry);
+      };
+      if (send) send.onclick = async () => {
+        const note = $('#sent');
+        if (!entry.n) { note.textContent = 'Gib zuerst deinen Namen ein.'; field.focus(); return; }
+        send.disabled = field.disabled = true; note.textContent = 'Wird eingetragen …';
+        const res = await Online.submit(entry.n, entry.s);
+        if (!note.isConnected) return;
+        note.textContent = { ok: 'Online eingetragen!', later: 'Keine Verbindung. Dein Ergebnis wird später automatisch nachgetragen.', bad: 'Der Eintrag wurde abgelehnt. Versuche einen anderen Namen.' }[res];
+        if (res === 'bad') { send.disabled = field.disabled = false; return; }
+        send.hidden = true;
+        if (res === 'ok') { view = 'online'; board(10, entry, entry); }
       };
       field.onkeydown = e => { if (e.key === 'Enter') field.blur(); };
     }
