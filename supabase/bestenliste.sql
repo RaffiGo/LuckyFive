@@ -2,7 +2,7 @@
 create table public.scores (
   id uuid primary key,
   name text not null check (char_length(btrim(name)) between 1 and 14),
-  -- Mehr als 8 Millionen Punkte sind in fünf Runden nicht möglich.
+  -- Mehr als 8 Millionen Punkte sind nicht möglich.
   score integer not null check (score between 100 and 8000000 and score % 100 = 0),
   created_at timestamptz not null default now()
 );

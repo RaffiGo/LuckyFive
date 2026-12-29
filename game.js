@@ -4,14 +4,12 @@ const num = n => n.toLocaleString('de-DE');
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// ---------- Speicher (Bestenliste, laufendes Spiel, Ton) ----------
+// ---------- Speicher (laufendes Spiel, Name, Ton) ----------
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('pickup.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pickup.' + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem('pickup.' + k); } catch {} },
 };
-let best = store.get('best', []);
-if (!Array.isArray(best)) best = [];
 
 const cleanName = t => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -103,11 +101,13 @@ function moveReels(now) {
 // ---------- Spielstand ----------
 // phase: play = Runde läuft, between = Rundenergebnis, over = Spielende
 let S = null, opts = {}, paused = true, spinning = false, locked = false, lastSec = 0, token = 0;
-const fresh = () => ({ v: 1, round: 1, total: 0, pts: 0, taken: {}, time: L.ROUND_SECONDS, hand: [], held: [0, 0, 0, 0, 0], draws: 0, phase: 'play', result: null });
+const fresh = () => ({ v: 2, round: 1, total: 0, pts: 0, taken: {}, time: L.ROUND_SECONDS, hand: [], held: [0, 0, 0, 0, 0], draws: 0, phase: 'play', result: null });
 const save = () => S && S.phase !== 'over' ? store.set('game', S) : store.del('game');
-const saved = () => { const g = store.get('game', null); return g && g.v === 1 && (g.phase === 'between' ? g.result : g.hand?.length === 5) ? g : null; };
+const saved = () => { const g = store.get('game', null); return g && g.v === 2 && (g.phase === 'between' ? g.result : g.hand?.length === 5) ? g : null; };
 
 const say = t => { if ($('#msg').textContent !== t) $('#msg').textContent = t; };
+// Full House oder fünf verschiedene gleich im ersten Dreh
+const isFirst = f => !!f.first && S.draws === L.DRAWS;
 function render() {
   const live = !spinning && !locked && !paused, target = L.target(S.round);
   $('#round').textContent = `Runde ${S.round}/${L.ROUNDS}`;
@@ -128,14 +128,16 @@ function render() {
   });
   L.FIELDS.forEach((f, i) => {
     const el = fieldEls[i], used = f.id in S.taken, can = live && opts[f.id], p = used ? S.taken[f.id] : can || L.scale(f.base, S.round);
-    el.classList.toggle('used', used); el.classList.toggle('can', !!can); el.disabled = !can;
+    el.classList.toggle('used', used); el.classList.toggle('can', !!can);
+    el.classList.toggle('hot', !!can && isFirst(f)); el.disabled = !can;
     el.lastChild.textContent = num(p);
     el.setAttribute('aria-label', `${f.name}, ${num(p)} Punkte${used ? ', belegt' : can ? ', wählbar' : ''}`);
   });
   $$('#emblems span').forEach(e => e.classList.toggle('on', e.dataset.s in S.taken));
   if (!live) return;
   const any = Object.keys(opts).length;
-  say(!S.draws ? (any ? 'Wähle ein leuchtendes Feld' : 'Kein freies Feld passt')
+  const lucky = L.FIELDS.find(f => opts[f.id] && isFirst(f));
+  say(lucky && !S.held.some(Boolean) ? `${lucky.id === 'full' ? 'Full House' : '5 verschiedene'} im ersten Dreh: +30 %` : !S.draws ? (any ? 'Wähle ein leuchtendes Feld' : 'Kein freies Feld passt')
     : all ? 'Alles gehalten: Feld wählen oder Walze lösen'
     : S.held.some(Boolean) ? `Draw dreht den Rest, noch ${S.draws} Mal`
     : any ? 'Walzen antippen zum Halten oder Feld wählen' : 'Walzen antippen zum Halten');
@@ -159,7 +161,7 @@ function spin(which) {
 function newTurn() { S.next = false; locked = false; S.held = [0, 0, 0, 0, 0]; S.draws = L.DRAWS; spin([0, 1, 2, 3, 4]); }
 function stopped() {
   spinning = false;
-  opts = L.options(S.hand, S.taken, S.round);
+  opts = L.options(S.hand, S.taken, S.round, S.draws === L.DRAWS);
   if (Object.keys(opts).length) sfx.can();
   render();
   if (!S.draws && !Object.keys(opts).length) finish('stuck');
@@ -196,8 +198,8 @@ async function finish(why) {
   S.result = { why, round, pts: S.pts, bonus, target: L.target(round) };
   S.pts = 0; S.phase = 'between'; locked = true; opts = {};
   if (round === L.ROUNDS) {
-    S.phase = 'over'; S.entry = { s: S.total, d: Date.now(), n: cleanName(store.get('name', '')) };
-    best = [...best, S.entry].sort((a, b) => b.s - a.s).slice(0, 10); store.set('best', best);
+    S.phase = 'over';
+    S.entry = S.total ? Online.hold(cleanName(store.get('name', '')), S.total) : null;
   }
   save();
   reels.forEach(q => { if (q.anim) { q.pos = q.anim.goal; q.anim = null; q.v = 0; q.dirty = true; } });
@@ -231,27 +233,24 @@ function panel(html, acts) {
   $('#panel .go')?.focus({ preventScroll: true });
 }
 const day = d => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
-const table = (items, me) => `<ol class="rows top">${items.map((b, i) => `<li${me && b.d === me.d && b.s === me.s ? ' class="me"' : ''}><span>${i + 1}.</span><span class="who">${esc(cleanName(b.n)) || 'Ohne Namen'}</span><small>${day(b.d)}</small><b>${num(+b.s || 0)}</b></li>`).join('')}</ol>`;
-const list = (n, me) => best.length ? table(best.slice(0, n), me) : '<p>Noch kein Ergebnis. Dein erstes Spiel eröffnet die Bestenliste.</p>';
-// Zwei Ansichten: gemeinsame Online-Liste und die Liste auf diesem Handy.
-let view = Online.on ? store.get('view', 'online') : 'local';
-const boards = () => (Online.on ? '<div class="pair tabs"><button class="alt" id="tabOnline" type="button">Online</button><button class="alt" id="tabLocal" type="button">Dieses Handy</button></div>' : '') + '<div id="board" aria-live="polite"></div>';
-async function board(n, me, mine) {
-  const box = $('#board');
-  for (const [id, v] of [['#tabOnline', 'online'], ['#tabLocal', 'local']]) {
-    const b = $(id); if (!b) continue;
-    b.setAttribute('aria-pressed', view === v);
-    b.onclick = () => { view = v; store.set('view', v); board(n, me, mine); };
-  }
-  if (view === 'local') { box.innerHTML = list(n, me); return; }
-  box.innerHTML = '<p>Bestenliste wird geladen …</p>';
-  let html;
+const table = (items, own) => `<ol class="rows top">${items.map((b, i) => `<li${own?.(b) ? ' class="me"' : ''}><span>${i + 1}.</span><span class="who">${esc(cleanName(b.n)) || 'Ohne Namen'}</span><small>${b.wait ? 'wartet' : day(b.d)}</small><b>${num(+b.s || 0)}</b></li>`).join('')}</ol>`;
+// Eine Bestenliste für alle. Ohne Internet steht hier der letzte Stand plus die wartenden Ergebnisse.
+async function board(n, mine) {
+  const box = $('#board'), own = mine && (b => b.id ? b.id === mine.id : b.n === mine.name && b.s === mine.score);
+  const old = Online.cached(n);
+  box.innerHTML = old.length ? table(old, own) : '<p>Bestenliste wird geladen …</p>';
+  let html, place = 0;
   try {
     await Online.flush();
-    const top = await Online.top(10), own = mine && top.find(b => b.n === mine.n && b.s === mine.s);
-    html = top.length ? table(top, own) : '<p>Noch kein Eintrag. Hol dir den ersten Platz!</p>';
-  } catch { html = '<p>Die Online-Liste ist gerade nicht erreichbar.</p>'; }
-  if (box.isConnected && view === 'online') box.innerHTML = html;
+    const top = await Online.top(10);
+    if (mine) place = top.findIndex(own) + 1 || await Online.rank(mine.score);
+    html = top.length ? table(top.slice(0, n), own) : '<p>Noch kein Eintrag. Hol dir den ersten Platz!</p>';
+  } catch {
+    const rest = Online.cached(n);
+    html = (rest.length ? table(rest, own) : '') + `<p>Gerade keine Verbindung zur Bestenliste.${rest.some(b => b.wait) ? ' Wartende Ergebnisse werden automatisch hochgeladen.' : ''}</p>`;
+  }
+  if (box.isConnected) box.innerHTML = html;
+  return place;
 }
 let installer = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (atMenu) menu(); });
@@ -260,13 +259,14 @@ let atMenu = false;
 
 function menu() {
   atMenu = true; paused = true; token++;
+  Online.enter();   // Ergebnis mit Namen, das noch nicht eingetragen wurde
   const g = saved();
   panel(`${Art.logo()}<div class="show">${L.SYMBOLS.map(Art.symbol).join('')}</div>
-    <p>Bilde mit den Walzen verschiedene Kombinationen. Fünf Runden gegen die Uhr.</p>
+    <p>Bilde mit den Walzen verschiedene Kombinationen. Vier Runden gegen die Uhr.</p>
     ${g ? `<button class="go" id="resume" type="button">Weiterspielen, Runde ${+g.round}</button><button class="alt" id="start" type="button">Neues Spiel</button>` : '<button class="go" id="start" type="button">Spiel starten</button>'}
     <div class="pair"><button class="alt" id="help" type="button">So geht’s</button><button class="alt" id="snd" type="button">${sound ? 'Ton ist an' : 'Ton ist aus'}</button></div>
     ${installer ? '<button class="alt" id="inst" type="button">Als App installieren</button>' : ''}
-    <h2>Bestenliste</h2>${boards()}`, {
+    <h2>Bestenliste</h2><div id="board"></div>`, {
     start() { atMenu = false; S = fresh(); begin(true); },
     resume() { atMenu = false; S = g; S.phase === 'between' ? (render(), clock(), showResult()) : begin(false); },
     help: () => help(menu),
@@ -283,7 +283,9 @@ function help(back) {
     <p>Die fünf Walzen drehen und stoppen von allein. Tippe auf Walzen, die du halten willst, und dann auf Draw. Du kannst zweimal nachdrehen.</p>
     <p>Passt eine freie Kombination, leuchtet ihr Feld. Tippe darauf, um die Punkte zu holen, auch schon nach dem ersten Dreh. Jedes Feld zählt einmal pro Runde.</p>
     <p>Die Runde endet, wenn die Zeit abläuft, alle Felder belegt sind oder nach dem letzten Draw kein freies Feld passt. Hebe dir Paar und Joker als Rettung auf.</p>
-    <p>Erreichst du das Punkteziel, gibt es 20 % davon als Bonus. In jeder Runde steigen die Punkte um 20 %.</p></div>
+    <p>Erreichst du das Punkteziel, gibt es 20 % davon als Bonus. In jeder Runde steigen die Punkte um 20 %, die vierte und letzte zählt also am meisten.</p>
+    <p>Full House und fünf verschiedene bringen 30 % mehr, wenn sie gleich im ersten Dreh liegen.</p>
+    <p>Ohne Internet kannst du trotzdem spielen. Dein Ergebnis wird hochgeladen, sobald du wieder online bist und das Spiel offen ist.</p></div>
     <h2>Punkte in Runde 1</h2><div class="help"><ul class="rows">
     ${row(by('stern'), '3, 4 oder 5 gleiche', [3, 4, 5].map(n => num(L.SAME[n])).join('<br>'))}
     ${row(by('joker'), 'Passt immer', num(10000))}${row(by('paar'), 'Ein Paar', num(10000))}
@@ -317,38 +319,39 @@ function showResult() {
     <li><span>Ziel ${num(r.target)}</span><b>${hit ? '+' + num(r.bonus) + ' Bonus' : 'verfehlt'}</b></li>
     <li class="sum"><span>Gesamt</span><b>${num(S.total)}</b></li></ul>`;
   if (over) {
-    const rank = best.indexOf(S.entry) + 1;
-    panel(`${Art.logo()}<h1>${rank === 1 ? 'Neuer Rekord!' : rank ? `Platz ${rank} in deiner Bestenliste` : 'Spiel beendet'}</h1><p>${why}</p>${rows}
-      ${rank || Online.on ? `<label class="name" for="name">Dein Name für die Bestenliste<input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name eingeben" value="${esc(S.entry.n)}"></label>${Online.on && S.total ? '<button class="go" id="send" type="button">Online eintragen</button><p id="sent" role="status">Name und Punkte sehen dann alle Mitspieler.</p>' : ''}` : ''}
-      <h2>Bestenliste</h2>${boards()}
-      <button class="${Online.on ? 'alt' : 'go'}" id="start" type="button">Noch ein Spiel</button><button class="alt" id="quit" type="button">Zum Menü</button>`,
-      { start() { S = fresh(); begin(true); }, quit: menu });
-    // Der Name wird schon beim Tippen gespeichert, ein Bestätigen ist nicht nötig.
-    const field = $('#name'), entry = S.entry, send = $('#send');
-    board(10, entry);
-    if (field) {
-      field.oninput = () => {
-        entry.n = cleanName(field.value);
-        store.set('best', best); store.set('name', entry.n);
-        if (view === 'local') $('#board').innerHTML = list(10, entry);
-      };
-      if (send) send.onclick = async () => {
-        const note = $('#sent');
-        if (!entry.n) { note.textContent = 'Gib zuerst deinen Namen ein.'; field.focus(); return; }
-        send.disabled = field.disabled = true; note.textContent = 'Wird eingetragen …';
-        const res = await Online.submit(entry.n, entry.s);
-        if (!note.isConnected) return;
-        note.textContent = { ok: 'Online eingetragen!', later: 'Keine Verbindung. Dein Ergebnis wird später automatisch nachgetragen.', bad: 'Der Eintrag wurde abgelehnt. Versuche einen anderen Namen.' }[res];
-        if (res === 'bad') { send.disabled = field.disabled = false; return; }
-        send.hidden = true;
-        if (res === 'ok') { view = 'online'; board(10, entry, entry); }
-      };
-      field.onkeydown = e => { if (e.key === 'Enter') field.blur(); };
-    }
+    const row = S.entry;
+    panel(`${Art.logo()}<h1 id="place">Spiel beendet</h1><p>${why}</p>${rows}
+      ${row ? `<label class="name" for="name">Dein Name für die Bestenliste<input id="name" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Name eingeben" value="${esc(row.name)}"></label>
+      <button class="go" id="send" type="button">Eintragen</button><p id="sent" role="status"></p>` : ''}
+      <h2>Bestenliste</h2><div id="board"></div>
+      <button class="${row ? 'alt' : 'go'}" id="start" type="button">Noch ein Spiel</button><button class="alt" id="quit" type="button">Zum Menü</button>`,
+      { start() { Online.enter(); S = fresh(); begin(true); }, quit: menu });
+    board(10);
+    if (!row) return;
+    const field = $('#name'), send = $('#send'), note = $('#sent');
+    const hint = () => { note.textContent = row.name ? 'Name und Punkte sehen alle Mitspieler. Beim Verlassen wird automatisch eingetragen.' : 'Ohne Namen wird dein Ergebnis nicht eingetragen.'; };
+    hint();
+    field.oninput = () => { row.name = cleanName(field.value); store.set('name', row.name); Online.rename(row.name); hint(); };
+    field.onkeydown = e => { if (e.key === 'Enter') field.blur(); };
+    send.onclick = async () => {
+      wake();
+      if (!row.name) { note.textContent = 'Gib zuerst deinen Namen ein.'; field.focus(); return; }
+      send.hidden = field.disabled = true; note.textContent = 'Wird eingetragen …';
+      let bad = false;
+      const heard = e => { if (e.detail.id === row.id) bad = e.detail.res === 'bad'; };
+      addEventListener('score', heard);
+      Online.enter();
+      const place = await board(10, row);
+      removeEventListener('score', heard);
+      if (!note.isConnected) return;
+      const waits = Online.cached(1e4).some(b => b.id === row.id);
+      note.textContent = bad ? 'Der Eintrag wurde leider abgelehnt.' : waits ? 'Kein Internet. Dein Ergebnis wird automatisch hochgeladen, sobald du wieder online bist.' : 'Eingetragen!';
+      if (place && !bad && !waits) $('#place').textContent = place === 1 ? 'Neuer Rekord!' : `Platz ${place}`;
+    };
   } else {
     const n = r.round + 1;
     panel(`<h1>${hit ? 'Ziel erreicht!' : `Runde ${r.round} beendet`}</h1><p>${why}</p>${rows}
-      <p>In Runde ${n} gibt es für jedes Feld 20 % mehr. Ziel: ${num(L.target(n))}.</p>
+      <p>In Runde ${n} gibt es für jedes Feld 20 % mehr.${n === L.ROUNDS ? ' Es ist die letzte und wertvollste Runde.' : ''} Ziel: ${num(L.target(n))}.</p>
       <button class="go" id="next" type="button">Runde ${n} starten</button><button class="alt" id="quit" type="button">Zum Menü</button>`,
       { next: nextRound, quit: menu });
   }
@@ -387,6 +390,8 @@ function frame(now) {
   } else for (const q of reels) if (q.dirty) paint(q);
   requestAnimationFrame(frame);
 }
+// Nachträglich hochgeladene Ergebnisse gleich in der offenen Liste zeigen
+addEventListener('score', () => { if (atMenu) setTimeout(() => { if (atMenu) board(5); }, 300); });
 menu(); layout(); requestAnimationFrame(frame);
 
 // ---------- Offline ----------
