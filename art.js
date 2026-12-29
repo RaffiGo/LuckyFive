@@ -77,11 +77,12 @@ const Art = (() => {
     fuenfv: ['fuenfeck', 'quadrat', 'dreieck', 'kreis', 'raute'], vier: Array(4).fill('dreieck'), fuenf: Array(5).fill('dreieck') };
   const fieldIcons = f => (f.symbol ? Array(3).fill(f.symbol) : ICONS[f.id]).map(mono).join('');
 
-  const LETTERS = [[0, 'M0 60V0H16A17 17 0 0 1 16 34H0'], [58, 'M0 0V60'], [82, 'M40 11C28 -7 0 0 0 30S28 67 40 49'],
-    [147, 'M0 0V60M35 0L1 33M12 24L37 60'], [226, 'M0 0V38A19 22 0 0 0 38 38V0'], [290, 'M0 60V0H16A17 17 0 0 1 16 34H0']];
+  const LETTERS = [[0, 'M0 0V60H27'], [50, 'M0 0V40A18 20 0 0 0 36 40V0'], [110, 'M38 11C27 -7 0 0 0 30S27 67 38 49'],
+    [172, 'M0 0V60M33 0L1 33M11 24L35 60'], [226, 'M0 0L18 30L36 0M18 30V60'],
+    [298, 'M29 0H0V60M0 29H23'], [350, 'M0 0V60'], [373, 'M0 0L19 60L38 0'], [434, 'M30 0H0V60H30M0 29H24']];
   const word = LETTERS.map(([x, d]) => `<path transform="translate(${x} 0)" d="${d}"/>`).join('');
   const logo = () => svg(`<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#ff2aa6" stroke-width="17">${word}</g><g stroke="#ffe3f5" stroke-width="12">${word}</g><g stroke="#ff4db8" stroke-width="7.5">${word}</g><g stroke="#4a1080" stroke-width="4.5">${word}</g></g>`,
-    '-12 -12 348 84', 'class="logo" role="img" aria-label="Pick Up"');
+    '-12 -12 488 84', 'class="logo" role="img" aria-label="Lucky Five"');
 
   // Symbol samt Leuchten einmal vorab auf ein Canvas zeichnen, die Walzen kopieren nur noch.
   function raster(name, px) {

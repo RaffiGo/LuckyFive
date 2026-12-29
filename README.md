@@ -1,4 +1,4 @@
-# Pick Up: Walzenspiel als Progressive Web App
+# Lucky Five: Walzenspiel als Progressive Web App
 
 Reine statische Dateien, kein Build nötig.
 
