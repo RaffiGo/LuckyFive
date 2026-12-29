@@ -1,7 +1,7 @@
 // Gemeinsame Bestenliste über Supabase. Ohne url und key bleibt sie ausgeschaltet.
 // Der key ist der öffentliche "Publishable key". Niemals einen "Secret key" eintragen.
 const Online = (() => {
-  const CONFIG = { url: '', key: '' };
+  const CONFIG = { url: 'https://aqqdzixybojlneqabqmc.supabase.co', key: 'sb_publishable_44oDzsvYsFQwF2BsjRz-9w_aU-UBR2x' };
   const on = !!(CONFIG.url && CONFIG.key);
   const read = () => { try { const q = JSON.parse(localStorage.getItem('pickup.queue')); return Array.isArray(q) ? q : []; } catch { return []; } };
   const write = q => { try { localStorage.setItem('pickup.queue', JSON.stringify(q)); } catch {} };

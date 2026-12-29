@@ -1,5 +1,5 @@
 // Legt das ganze Spiel auf dem Gerät ab. Bei Änderungen an den Dateien VERSION erhöhen.
-const VERSION = 'luckyfive-4';
+const VERSION = 'luckyfive-5';
 const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'art.js', 'online.js', 'game.js', 'manifest.webmanifest',
   'fonts/saira-semi-condensed-latin-500-normal.woff2', 'fonts/saira-semi-condensed-latin-700-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
