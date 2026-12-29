@@ -34,6 +34,7 @@ const sfx = {
   score: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .2, i * .07)),
   goal: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, .35, i * .09)),
   low: () => tone(740, .08, 0, 'square', .05),
+  coins: () => { for (let i = 0; i < 12; i++) { const f = 1320 + (i * 7 % 5) * 160; tone(f, .07, i * .11, 'square', .03); tone(f * 1.5, .22, i * .11 + .05, 'sine', .07); } },
   end: () => [440, 349, 262].forEach((f, i) => tone(f, .28, i * .16)),
 };
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
@@ -159,10 +160,31 @@ function spin(which) {
   save(); say('Walzen drehen …'); render();
 }
 function newTurn() { S.next = false; locked = false; S.held = [0, 0, 0, 0, 0]; S.draws = L.DRAWS; spin([0, 1, 2, 3, 4]); }
+// Fünf gleiche: Münzen springen durch die Kopfleiste, ohne Walzen, Tasten oder Felder zu verdecken.
+function coins() {
+  sfx.coins(); buzz([25, 40, 25, 40, 60]);
+  const box = $('#coins');
+  if (calm.matches || !box.animate) return;
+  const w = box.clientWidth, h = box.clientHeight, size = Math.max(22, Math.min(42, h * .36));
+  box.replaceChildren();
+  for (let i = 0; i < 18; i++) {
+    const c = document.createElement('i'), face = document.createElement('b');
+    const px = size * (.75 + Math.random() * .45), top = Math.random() * h * .3, floor = h - px - 1, hops = 2 + i % 2;
+    c.style.width = c.style.height = px + 'px'; face.innerHTML = Art.coin; c.append(face); box.append(c);
+    const path = Array.from({ length: 25 }, (_, k) => {
+      const t = k / 24, y = floor - Math.abs(Math.cos(t * Math.PI * hops)) * (floor - top) * (1 - t * .35);
+      return { transform: `translate(${-px + (w + px * 2) * t}px,${y}px)` };
+    });
+    const time = { duration: 1300 + Math.random() * 500, delay: i * 65, fill: 'both' };
+    c.animate(path, time).finished.then(() => c.remove(), () => {});
+    face.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(.12)' }, { transform: 'scaleX(1)' }], { duration: 380 + Math.random() * 200, iterations: 8 });
+  }
+}
 function stopped() {
   spinning = false;
   opts = L.options(S.hand, S.taken, S.round, S.draws === L.DRAWS);
-  if (Object.keys(opts).length) sfx.can();
+  if (S.hand.every(s => s === S.hand[0])) coins();
+  else if (Object.keys(opts).length) sfx.can();
   render();
   if (!S.draws && !Object.keys(opts).length) finish('stuck');
 }

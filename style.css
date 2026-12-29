@@ -18,7 +18,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #left{display:flex;flex-direction:column;gap:var(--gap);flex:1 1 55%;min-height:0}
 
 /* Kopfleiste */
-#top{display:flex;flex-direction:column;align-items:center;gap:clamp(2px,.8vh,8px);padding:clamp(3px,.8vh,10px) 4px 2px}
+#top{position:relative;display:flex;flex-direction:column;align-items:center;gap:clamp(2px,.8vh,8px);padding:clamp(3px,.8vh,10px) 4px 2px}
 .logo{display:block;filter:drop-shadow(0 0 7px #ff2aa6)}
 #brand .logo{height:clamp(30px,6vh,58px);max-width:94vw}
 #emblems{display:flex;justify-content:space-around;width:100%}
@@ -150,3 +150,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #board p{margin-top:8px}
 /* 30 % Bonus im ersten Dreh */
 .field.can.hot{color:#3d1500;background:linear-gradient(#fff6b8,#ffc21a 45%,#ffe474);box-shadow:0 0 0 2px #fff,0 0 14px 3px #ffb300;--hole:#ffe474}
+#coins{position:absolute;inset:0 -6px;overflow:hidden;pointer-events:none;z-index:3}
+#coins i,#coins b,#coins svg{display:block;width:100%;height:100%}
+#coins i{position:absolute;left:0;top:0;will-change:transform}

@@ -99,5 +99,7 @@ const Art = (() => {
       img.src = 'data:image/svg+xml,' + encodeURIComponent(svg(SYM[name].svg, '-3 -3 106 106', 'width="300" height="300"'));
     });
   }
-  return { symbol, mono, fieldIcons, logo, raster };
+  const coin = svg(`<circle cx="50" cy="50" r="48" fill="#b86a00"/><circle cx="50" cy="48" r="46" fill="#ffc928"/><circle cx="50" cy="48" r="36" fill="#f5a60a" stroke="#fff0a0" stroke-width="4"/>
+    <path d="M64 28H42L39 45C48 39 65 41 65 55C65 71 44 74 35 63" fill="none" stroke="#fff6c4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 34A36 36 0 0 1 34 16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>`);
+  return { coin, symbol, mono, fieldIcons, logo, raster };
 })();
