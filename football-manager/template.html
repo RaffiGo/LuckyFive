@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Football Manager</title>
+<meta name="claude:search" content="Der Fußballmanager-Klassiker von 1984 für den C64, spielbar im Browser. Man wählt einen englischen Verein, stellt die Mannschaft auf, verkauft Spieler, nimmt Kredite auf und schaut die Spielszenen an. Grüner Rasen, gelb-rote Anzeigetafel, Tasten mit deutschen Hinweisen. Auch: Retrospiel, C64-Emulator, Vereinsmanager.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Saira;font-weight:500;src:url(data:font/woff2;base64,%FONT500%) format("woff2")}
+@font-face{font-family:Saira;font-weight:700;src:url(data:font/woff2;base64,%FONT700%) format("woff2")}
+:root{color-scheme:dark;--pitch:#2f7a2b;--pitch2:#2a7027;--deep:#12330f;--board:#ecf074;--red:#75262b;--white:#fbfdf3}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--white);font:500 16px/1.4 Saira,"Arial Narrow",sans-serif;overflow-x:clip;
+  background:repeating-linear-gradient(90deg,var(--pitch) 0 90px,var(--pitch2) 90px 180px)}
+header{background:var(--board);color:var(--red);padding:8px 16px;display:flex;align-items:baseline;justify-content:center;gap:12px;border-bottom:4px solid var(--red)}
+h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.05}
+main{display:grid;gap:14px;padding:14px;max-width:1240px;margin:auto;align-items:start}
+#tv{position:relative;background:#000;border:4px solid var(--white);aspect-ratio:352/232;width:100%}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#000c;padding:12px;text-align:center}
+#start p{margin:0}
+#hint{margin:0;background:var(--deep);padding:10px 12px;min-height:66px;display:flex;align-items:center}
+.keys{display:grid;gap:8px;grid-template-columns:repeat(6,1fr)}
+#ctx{grid-template-columns:1fr 1fr}
+#ctx .wide,#ctx .wide~:last-child:nth-child(even){grid-column:1/-1}
+.abc{gap:4px;grid-template-columns:repeat(20,1fr)}
+.abc button{grid-column:span 2;padding:0}
+button{font:inherit;font-weight:700;min-height:46px;padding:6px 10px;border:0;border-radius:4px;cursor:pointer;background:var(--white);color:#12330f;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:active{transform:translateY(1px);filter:brightness(.85)}
+button:focus-visible{outline:3px solid var(--board);outline-offset:2px}
+button.main{background:var(--board);color:var(--red)}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tools button{flex:1 1 auto;background:var(--deep);color:var(--white)}
+.side{display:grid;gap:12px}
+#toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;width:max-content;max-width:94%;text-align:center}
+footer{max-width:1240px;margin:auto;padding:4px 14px 24px;font-size:14px}
+footer a{color:var(--board)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 370px;max-width:min(1240px,calc((100vh - 130px)*1.517 + 414px))}}
+</style>
+</head>
+<body>
+<header><h1>Football Manager</h1><span>C64, 1984</span></header>
+<main>
+  <div id="tv"><canvas id="screen" width="352" height="232" role="img" aria-label="Bildschirm des C64"></canvas>
+    <div id="start"><p id="load">C64 startet …</p><button id="resume" class="main" hidden>Weiterspielen</button><button id="fresh" class="main" hidden>Neues Spiel</button></div>
+    <div id="toast" role="status" hidden></div>
+  </div>
+  <div class="side">
+    <p id="hint"></p>
+    <div id="ctx" class="keys"></div>
+    <div id="num" class="keys"></div>
+    <div id="abc" class="keys abc" hidden></div>
+    <div class="tools">
+      <button id="letters" aria-expanded="false">Buchstaben</button>
+      <button id="speed">Tempo 1×</button>
+      <button id="sound">Ton an</button>
+      <button id="save">Speichern</button>
+      <button id="loadgame">Laden</button>
+      <button id="new">Neu beginnen</button>
+    </div>
+  </div>
+</main>
+<footer>Am Computer geht alles auch mit der Tastatur. Der Spielstand bleibt in diesem Browser. Original: Football Manager, Addictive Games. Emulatorkern: <a href="https://github.com/hayesmaker/c64-ready">c64-ready</a> / <a href="https://github.com/nopsta/minimal64">minimal64</a> (GPL).</footer>
+<script id="wasm" type="text/plain">%WASM%</script>
+<script id="snap" type="text/plain">%SNAPSHOT%</script>
+<script>
+%C64JS%
+</script>
+<script>
+%PLAYERJS%
+</script>
+</body>
+</html>
